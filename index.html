@@ -430,8 +430,11 @@ function onRef(v){_ref=v;const cat=CATALOGO[v.trim()];const area=document.getEle
 async function _refreshCoresBling(ref){
   try{const {status,data}=await blingApi("produto",{ref});
     if(status===200&&data&&data.cores&&data.cores.length){
+      const atual=(CATALOGO[ref]&&CATALOGO[ref].cores)||[];
+      const mudou=data.cores.length!==atual.length||data.cores.some(c=>!atual.includes(c));
       CATALOGO[ref]={nome:data.produto||ref,cores:data.cores,tams:(data.tamanhos&&data.tamanhos.length?data.tamanhos:(CATALOGO[ref]?CATALOGO[ref].tams:TAMS)),_live:true};
-      if((_ref||"").trim()===ref)onRef(ref);
+      // só redesenha a grade se as cores mudaram E o usuário ainda NÃO começou a digitar (pra nunca apagar/atrapalhar a digitação)
+      if(mudou&&(_ref||"").trim()===ref){const digitou=[].slice.call(document.querySelectorAll('[id^="gc_"]')).some(function(i){return i.value&&Number(i.value)>0;});if(!digitou)onRef(ref);}
     }
   }catch(e){}
 }
