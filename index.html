@@ -583,7 +583,9 @@ function concluirEtapa(lid,i){const l=S.lotes.find(x=>x.id===lid);const e=l.etap
   const q=qEtapa(e);const val=q*(Number(e.valor)||0);
   l.historico.push({q:new Date().toLocaleString("pt-BR"),t:`${e.nome} concluído: ${q} pç · ${money(val)}`+(e.faccaoId?` (${fName(e.faccaoId)})`:"")});save();refreshLote(lid);toast("Concluído ✓ ("+q+" pç)");}
 function pagarEtapa(lid,i){const l=S.lotes.find(x=>x.id===lid);const e=l.etapas[i];e.pago=true;if(e.partes)e.partes.forEach(p=>p.pago=true);l.historico.push({q:new Date().toLocaleString("pt-BR"),t:`Pagamento baixado — ${e.nome}${e.faccaoId?" ("+fName(e.faccaoId)+")":""}`});save();refreshLote(lid);toast("Baixado ✓");}
-function moveEtapa(id,i,dir){const l=S.lotes.find(x=>x.id===id);const j=i+dir;if(j<0||j>=l.etapas.length)return;const a=l.etapas;const tmp=a[i];a[i]=a[j];a[j]=tmp;l.historico.push({q:new Date().toLocaleString("pt-BR"),t:`Etapas reordenadas (${a[j].nome} ↔ ${a[i].nome})`});save();refreshLote(id);toast("Ordem alterada ✓");}
+function moveEtapa(id,i,dir){const l=S.lotes.find(x=>x.id===id);const j=i+dir;if(j<0||j>=l.etapas.length)return;const a=l.etapas;const tmp=a[i];a[i]=a[j];a[j]=tmp;
+  (l.romaneios||[]).forEach(r=>{if(r.etapaIdx===i)r.etapaIdx=j;else if(r.etapaIdx===j)r.etapaIdx=i;}); // mantém os romaneios amarrados à etapa certa ao trocar a ordem
+  l.historico.push({q:new Date().toLocaleString("pt-BR"),t:`Etapas reordenadas (${a[j].nome} ↔ ${a[i].nome})`});save();refreshLote(id);toast("Ordem alterada ✓");}
 async function imprimirDanfe(lid,i){
   const l=S.lotes.find(x=>x.id===lid); if(!l)return; const e=l.etapas[i]; if(!e||!e.nfe)return;
   toast("Abrindo DANFE…");
@@ -726,8 +728,17 @@ function salvarQuickFaccao(lid,i){const nome=document.getElementById("qfn").valu
 function setLoteNum(id,c,v){S.lotes.find(x=>x.id===id)[c]=Number(v)||0;save();refreshLote(id);toast("Salvo ✓");}
 function setLoteTxt(id,c,v){S.lotes.find(x=>x.id===id)[c]=v;save();toast("Salvo ✓");}
 function setLoteFlag(id,c,v){const l=S.lotes.find(x=>x.id===id);l[c]=v;l.historico.push({q:new Date().toLocaleString("pt-BR"),t:v?"Lote encerrado":"Lote reaberto"});save();refreshLote(id);}
-async function addEtapa(id){const n=await uiPrompt("Nome da etapa (ex.: Estamparia, Embalagem):");if(!n)return;const l=S.lotes.find(x=>x.id===id);l.etapas.push({nome:n,faccaoId:"",valor:0,qtdEnv:0,qtdRet:0,dtEnv:"",dtRet:"",dtPrev:"",status:"Aberto",pago:false});l.historico.push({q:new Date().toLocaleString("pt-BR"),t:"Etapa adicionada: "+n});save();refreshLote(id);}
-async function rmEtapa(id,i){const l=S.lotes.find(x=>x.id===id);if(await uiConfirm("Remover etapa "+l.etapas[i].nome+"?")){l.historico.push({q:new Date().toLocaleString("pt-BR"),t:"Etapa removida: "+l.etapas[i].nome});l.etapas.splice(i,1);save();refreshLote(id);}}
+async function addEtapa(id){const n=await uiPrompt("Nome da etapa (ex.: Estamparia, Embalagem):");if(!n)return;const l=S.lotes.find(x=>x.id===id);
+  const nova={nome:n,faccaoId:"",valor:0,qtdEnv:0,qtdRet:0,dtEnv:"",dtRet:"",dtPrev:"",status:"Aberto",pago:false};
+  // insere na posição certa da sequência padrão (ex: Estamparia logo depois do Corte), não no fim
+  const ord=ETAPAS_OPC.indexOf(n);let pos=l.etapas.length;
+  if(ord>=0){for(let k=0;k<l.etapas.length;k++){const ok=ETAPAS_OPC.indexOf(l.etapas[k].nome);if(ok>=0&&ok>ord){pos=k;break;}}}
+  l.etapas.splice(pos,0,nova);
+  (l.romaneios||[]).forEach(r=>{if(r.etapaIdx>=pos)r.etapaIdx++;}); // mantém os romaneios amarrados à etapa certa
+  l.historico.push({q:new Date().toLocaleString("pt-BR"),t:"Etapa adicionada: "+n});save();refreshLote(id);}
+async function rmEtapa(id,i){const l=S.lotes.find(x=>x.id===id);if(await uiConfirm("Remover etapa "+l.etapas[i].nome+"?")){l.historico.push({q:new Date().toLocaleString("pt-BR"),t:"Etapa removida: "+l.etapas[i].nome});l.etapas.splice(i,1);
+  l.romaneios=(l.romaneios||[]).filter(r=>r.etapaIdx!==i);l.romaneios.forEach(r=>{if(r.etapaIdx>i)r.etapaIdx--;}); // reajusta romaneios pras etapas certas
+  save();refreshLote(id);}}
 function duplicarLote(id){const o=S.lotes.find(x=>x.id===id);const tot=totLote(o);
   const l={id:uid(),numero:S.seq++,ref:o.ref,produto:o.produto,criadoEm:hoje(),foto:"",obs:o.obs||"",custoMP:o.custoMP||0,encerrado:false,gradeCores:JSON.parse(JSON.stringify(o.gradeCores||{})),tams:(o.tams&&o.tams.length)?o.tams.slice():tamsDe(o),
     etapas:o.etapas.map((e,i)=>({nome:e.nome,faccaoId:e.faccaoId,valor:e.valor,qtdEnv:i===0?tot:0,qtdRet:0,dtEnv:i===0?hoje():"",dtRet:"",dtPrev:"",status:i===0?"Em produção":"Aberto",pago:false})),
