@@ -828,6 +828,7 @@ function printRomaneio(id,override){const l=S.lotes.find(x=>x.id===id);
   <body>${header}<h1>Romaneio de Produção — Lote #${l.numero}${destNome?" · "+destNome:""}</h1>
   <div>Produto: <b>${l.produto}</b> ${l.ref?"("+l.ref+")":""} &nbsp;·&nbsp; Data: ${new Date().toLocaleDateString("pt-BR")} &nbsp;·&nbsp; Total: <b>${totalPecas} peças</b> &nbsp;·&nbsp; Valor: <b>${money(valorTotal)}</b>${valorPP?` (${money(valorPP)}/pç)`:""}</div>
   <table><thead><tr><th>Cor</th>${T.map(t=>`<th>${t}</th>`).join("")}<th>Total</th></tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table>
+  <div style="margin-top:14px"><div style="font-size:10px;color:#666;letter-spacing:.5px;text-transform:uppercase">Aviamentos enviados / Observações</div><div style="border:1px solid #888;min-height:50px;padding:6px 8px;font-size:12px;white-space:pre-wrap">${(l.obs||"").replace(/</g,"&lt;")}</div></div>
   <div class="sig"><div>Facção / Responsável</div><div>Data de entrega</div><div>Assinatura</div></div>
   <scr`+`ipt>window.onload=function(){window.print()}<\/scr`+`ipt></body></html>`);w.document.close();}
 
