@@ -1232,9 +1232,13 @@ function finPorFaccao(fromD,cutoff){const map={};
     if(!it.pago){m.aReceber+=it.base;if(it.concluido){m.entregue+=it.base;m.fechavel+=it.base;if(okData(it.dtRet))m.fechamento+=it.base;}else m.producao+=it.base;}
     m.itens.push(it);}
   S.lotes.forEach(l=>{const enc=!!l.encerrado;l.etapas.forEach(e=>{
-    if(e.partes&&e.partes.length){e.partes.forEach(p=>{if(!p.faccaoId)return;const q=qParte(l,p);const base=q*(Number(p.valor)||0);if(base<=0)return;
+    if(e.partes&&e.partes.length){e.partes.forEach(p=>{if(!p.faccaoId)return;let q=qParte(l,p);
+      if(q<=0&&(Number(p.valor)||0)>0&&(p.status==="Concluído"||e.status==="Concluído"||(p.coresFeitas&&p.coresFeitas.length))){const c0=coresDe(l);const cf=(p.coresFeitas&&p.coresFeitas.length)?p.coresFeitas:Object.keys(parteGrade(l,p));q=cf.reduce((s,c)=>s+totGrade(c0[c]||{}),0);}
+      const base=q*(Number(p.valor)||0);if(base<=0)return;
       add(p.faccaoId,{lote:l.numero,produto:l.produto||"",criadoEm:(l.criadoEm||""),etapa:e.nome+" (dividida)",q,v:p.valor,base,pago:!!p.pago,concluido:(p.status==="Concluído"||e.status==="Concluído"),dtRet:(p.dtRet||e.dtRet||""),encerrado:enc,nfe:(p.nfe||e.nfe||null),ref:{lid:l.id,nome:e.nome}});});return;}
-    if(!e.faccaoId)return;const q=qEtapa(e);const base=q*(Number(e.valor)||0);if(base<=0)return;
+    if(!e.faccaoId)return;let q=qEtapa(e);
+    if(q<=0&&(Number(e.valor)||0)>0&&(e.status==="Concluído"||(e.coresFeitas&&e.coresFeitas.length))){const c0=coresDe(l);const cf=(e.coresFeitas&&e.coresFeitas.length)?e.coresFeitas:Object.keys(c0);q=cf.reduce((s,c)=>s+totGrade(c0[c]||{}),0);}
+    const base=q*(Number(e.valor)||0);if(base<=0)return;
     add(e.faccaoId,{lote:l.numero,produto:l.produto||"",criadoEm:(l.criadoEm||""),etapa:e.nome,q,v:e.valor,base,pago:!!e.pago,concluido:(e.status==="Concluído"),dtRet:(e.dtRet||""),encerrado:enc,nfe:(e.nfe||null),ref:{lid:l.id,nome:e.nome}});
   });});const arr=Object.values(map);arr.forEach(m=>m.pendente=m.aReceber);return arr;}
 function perdaGrupo(faccaoIds){let env=0,ret=0;S.lotes.forEach(l=>l.etapas.forEach(e=>{
