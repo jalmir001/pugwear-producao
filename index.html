@@ -1268,7 +1268,30 @@ function vFin(){const from=S.finDeData||inicioMesAtual();const cutoff=S.finAteDa
     <table><tr><th>Lote</th><th>Produto</th><th>Etapa</th><th>Entrega</th><th class="right">Qtd</th><th class="right">Total</th><th>NF</th><th>Situação</th><th></th></tr>
     ${itensVis.map(it=>`<tr><td>#${it.lote}</td><td style="font-size:11px">${it.produto||''}</td><td>${it.etapa}</td><td>${dataBR(it.dtRet)}</td><td class="right">${it.q}</td><td class="right">${money(it.base)}</td><td>${it.nfe&&it.nfe.numero?`<span class="pill p-ok">nº ${it.nfe.numero}</span>`:`<span class="pill" style="background:#3a2f12;color:#ffd479">não emitida</span>`}</td><td>${it.pago?'<span class="pill p-ok">pago</span>':(it.concluido?(it.noFechamento?'<span class="pill" style="background:var(--acc);color:#022">no fechamento</span>':'<span class="pill" style="background:#999;color:#fff">após o corte</span>'):'produção')}</td><td class="right">${it.pago?`<button class="btn mini sec" onclick="estornarFaccaoEtapa('${it.ref.lid}','${(it.ref.nome||'').replace(/'/g,'')}','${it.faccaoId}')">↩️ estornar</button>`:(it.concluido?`<button class="btn mini" onclick="baixarFaccaoEtapa('${it.ref.lid}','${(it.ref.nome||'').replace(/'/g,'')}','${it.faccaoId}')">baixar</button>`:`<span class="muted" style="font-size:11px">em produção</span>`)}</td></tr>`).join("")}</table>
     ${(()=>{const p=perdaGrupo(f.faccaoIds);return p.env?`<div class="muted" style="margin-top:6px">Qualidade: enviado ${p.env} · retornado ${p.ret} · <b style="color:${p.pct>2?'var(--warn)':'var(--acc)'}">perda ${p.pct.toFixed(1)}% (${p.perda} pç)</b></div>`:'';})()}
-    <div class="between" style="margin-top:8px"><span class="muted">Total geral: ${money(f.total)}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn mini sec" onclick="relatorioPagos('${f.key}')">📄 Relatório pagos (PDF)</button><button class="btn mini sec" onclick="gerarContaPagar('${f.key}')"${(f.fechamento||0)<=0?' disabled title="Nada entregue no período"':''}>🧾 Gerar conta (${dataBR(from)}–${dataBR(cutoff)})</button></span></div></div>`).join("")||'<div class="card muted">Nenhuma facção com movimento neste período. Troque o período, ou clique em "Ver tudo (histórico)".</div>'}`;}
+    <div class="between" style="margin-top:8px"><span class="muted">Total geral: ${money(f.total)}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn mini sec" onclick="imprimirListaFaccao('${f.key}')">🖨️ Imprimir lista</button><button class="btn mini sec" onclick="relatorioPagos('${f.key}')">📄 Relatório pagos (PDF)</button><button class="btn mini sec" onclick="gerarContaPagar('${f.key}')"${(f.fechamento||0)<=0?' disabled title="Nada entregue no período"':''}>🧾 Gerar conta (${dataBR(from)}–${dataBR(cutoff)})</button></span></div></div>`).join("")||'<div class="card muted">Nenhuma facção com movimento neste período. Troque o período, ou clique em "Ver tudo (histórico)".</div>'}`;}
+function imprimirListaFaccao(key){
+  const from=S.finDeData||inicioMesAtual();const cutoff=S.finAteData||fimMesAtual();const verTudo=!!S.finVerTudo;
+  const fin=finPorFaccao(from,cutoff).find(x=>x.key===key); if(!fin){uiAlert("Facção não encontrada.");return;}
+  const noPeriodo=it=>{const d=(it.dtRet||"").slice(0,10);if(d)return d>=from&&d<=cutoff;const c=(it.criadoEm||"").slice(0,10);return !c||(c>=from&&c<=cutoff);};
+  const itens=(verTudo?fin.itens:fin.itens.filter(noPeriodo)).slice().sort((a,b)=>((a.lote||0)-(b.lote||0))||(a.dtRet||"").localeCompare(b.dtRet||""));
+  if(!itens.length){uiAlert("Nenhum lote pra listar nesse período.\n\nTroque o período (De/Até) ou use \"Ver tudo (histórico)\".");return;}
+  const em=S.empresa||{};
+  const totPecas=itens.reduce((s,it)=>s+(Number(it.q)||0),0);
+  const totValor=itens.reduce((s,it)=>s+(Number(it.base)||0),0);
+  const rows=itens.map(it=>`<tr><td>#${it.lote}</td><td>${(it.produto||'').replace(/</g,'&lt;')}</td><td>${(it.etapa||'').replace(/</g,'&lt;')}</td><td>${dataBR(it.dtRet)}</td><td class="r">${it.q||0}</td><td class="r">${money(it.base)}</td><td>${it.pago?'pago':(it.concluido?'entregue':'produção')}</td></tr>`).join("");
+  const w=window.open("","_blank");
+  w.document.write(`<html><head><title>Lotes — ${fin.nome}</title><style>
+    @page{size:A4;margin:14mm}body{font-family:Arial;color:#111;font-size:12px}
+    h1{font-size:17px;margin:4px 0}.sub{color:#444;margin-bottom:10px}
+    table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:5px 7px;text-align:left}
+    th{background:#eee}.r{text-align:right}tfoot td{font-weight:bold;background:#f3f3f3}</style></head><body>
+    <h1>${em.nome||'Pug Wear'} — Lotes da facção</h1>
+    <div class="sub"><b>${fin.nome}</b> &nbsp;·&nbsp; Período: ${verTudo?'histórico completo':dataBR(from)+' a '+dataBR(cutoff)} &nbsp;·&nbsp; Emitido ${new Date().toLocaleDateString("pt-BR")}</div>
+    <table><thead><tr><th>Lote</th><th>Produto</th><th>Etapa</th><th>Entrega</th><th class="r">Qtd pç</th><th class="r">Valor</th><th>Status</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="4">Total — ${itens.length} lote(s)</td><td class="r">${totPecas}</td><td class="r">${money(totValor)}</td><td></td></tr></tfoot></table>
+    <scr`+`ipt>window.onload=function(){window.print()}<\/scr`+`ipt></body></html>`);w.document.close();
+}
 function gerarContaPagar(key){
   const from=S.finDeData||inicioMesAtual();const cutoff=S.finAteData||fimMesAtual();
   const okData=dt=>{if(!dt)return false;const d=(dt+"").slice(0,10);return (!from||d>=from)&&(!cutoff||d<=cutoff);};
